@@ -1,0 +1,44 @@
+// The fence between the road and the subway rails: steel posts, a striped board and a timber rail, in panels of four metres. Any car can break through it.
+'use strict';
+const Fence = {
+  O: 6.62, N: 8, ch: [], list: [],
+  build(T) {
+    for (const c of this.ch) { gl.deleteVertexArray(c.m.vao); gl.deleteBuffer(c.m.vb); gl.deleteBuffer(c.m.eb); } this.ch = []; this.list = []; const z = Tube.z; if (!z || !Smash.items.length) return; const g = Tube.g, a = z.t0 + 12, n = Math.floor((z.t1 - z.t0 - 24) / 4), st = (z.t1 - z.t0 - 24) / n;
+    const add = (k, s, d, r) => { const p = T.pos(s, g * d), q = { k, fc: 1, s, d: g * d, r, x: p[0], z: p[1], h: p[2], up: 1, t: 0 }; Smash.items.push(q); this.list.push(q); for (const b of [-1, 0, 1]) { const K = Math.floor(s / 16) + b; if (!Smash.map.has(K)) Smash.map.set(K, []); Smash.map.get(K).push(q); } return q; };
+    for (let c = 0; c < n; c += this.N) { const s0 = a + (c + this.N / 2) * st, K = Mat.mk(T, s0, g), P = [], mark = f => { const i = K.n; f(); return [i / 4 * 6, (K.n - i) / 4 * 6]; };
+      for (let i = c; i < Math.min(n, c + this.N); i++) { const s = a + (i + .5) * st; P.push({ q: add('rail', s, this.O, st / 2), u: s - s0, i }); }
+      if (!c) P.push({ q: add('stop', z.t0 + 12, 8.5, 1.85), u: z.t0 + 12 - s0, e: -1 }); if (c + this.N >= n) P.push({ q: add('stop', z.t1 - 12, 8.5, 1.85), u: z.t1 - 12 - s0, e: 1 });
+      for (const p of P) p.a = mark(() => p.e ? this.stop(K, p.u, p.e) : this.panel(K, p.u, st / 2, p.i)); for (const p of P) p.b = mark(() => p.e ? this.rest(K, p.u, 8.5, 1.6, 1) : this.rest(K, p.u, this.O, st / 2, 0, p.i));
+      const t = T.pos(s0, g * this.O); this.ch.push({ P, m: K.done(), x: t[0], z: t[1] }); }
+    if (!this.bit) { const b = (f) => { const R = Rig.mk(); f(R); return R.done(); }, Y = [.56, .37, .03], B = [.02, .02, .021]; this.bit = [b(R => { for (let i = -2; i < 3; i++) R.box([0, 0, i * .2], [.018, .105, .1], i % 2 ? B : Y); }), b(R => R.box([0, 0, 0], [.02, .085, .55], [.23, .155, .09])), b(R => R.box([0, 0, 0], [.018, .05, .24], [.28, .19, .11])), b(R => { R.box([0, 0, 0], [.05, .5, .012], [.11, .12, .11]); for (const s of [1, -1]) R.box([0, 0, s * .045], [.012, .5, .045], [.11, .12, .11]); }), b(R => R.box([0, 0, 0], [.012, .19, .28], [.55, .54, .50]))]; }
+  },
+  stripes(K, at, l, z, h) { const Y = [.58, .38, .035], B = [.018, .018, .019], w = .24; K.quad(at(-l, z - h), at(l, z - h), at(l, z + h), at(-l, z + h), Y, 0); for (let u = -l + .06; u < l - w - h; u += w * 2) K.quad(at(u, z - h, 1), at(u + w, z - h, 1), at(u + w + h * 1.4, z + h, 1), at(u + h * 1.4, z + h, 1), B, 0); },
+  panel(K, u, l, i) {
+    const d = this.O, ST = [.10, .115, .105], WD = [[.21, .145, .09], [.17, .12, .08], [.25, .175, .105]][i % 3], k = .012 * Math.sin(i * 7.3);
+    for (const o of [-l + .06, 0]) { K.ibeam([u + o, d, 0], [u + o, d + k, 1.14], .045, .055, ST); K.box([u + o, d, .012], [.13, .13, .012], [.13, .115, .10], 21, 'b'); for (const e of [-.09, .09]) for (const f of [-.09, .09]) K.box([u + o + e, d + f, .034], [.016, .016, .012], [.16, .13, .10], 0, 'b'); }
+    for (const f of [-1, 1]) this.stripes(K, (x, y, o = 0) => [u + x, d + f * (.082 + o * .003), y + k * x], l - .012, .93, .115); K.box([u, d, 1.048], [l - .012, .082, .006], [.40, .27, .03], 0, 'uUb'); K.box([u, d - .075, .50], [l - .015, .022, .085], WD, 9); K.box([u, d, .13], [l, .05, .06], [.20, .19, .175], 3, 'b'); for (const y of [.30, .70]) K.beam([u - l, d, y], [u + l, d, y], .007, .007, [.22, .21, .20]);
+    if (i % 3 === 1) { K.box([u + .95, d - .108, .78], [.30, .006, .205], [.10, .10, .10], 0); K.pic([u + .95, d - .117, .78], [1, 0, 0], .29, .193, 'notice', [.80, .80, .80]); }
+    if (i % 2) { K.box([u, d, 1.19], [.055, .055, .05], [.03, .03, .03], 0); K.box([u, d, 1.265], [.042, .042, .032], [4.2, 1.5, .12], 1); } else K.box([u, d - .088, .93], [.03, .006, .05], [1.3, .10, .05], 1);
+  },
+  stop(K, u, e) {
+    const ST = [.10, .115, .105], f = e, D = 8.5; for (const o of [-1.6, 0, 1.6]) { K.ibeam([u, D + o, 0], [u, D + o, 1.5], .055, .045, ST); K.box([u, D + o, .012], [.14, .14, .012], [.13, .115, .10], 21, 'b'); K.beam([u, D + o, .95], [u - f * .75, D + o, .03], .03, .03, ST, 21); }
+    for (const [z, h] of [[1.30, .12], [.55, .12]]) for (const s of [1, -1]) this.stripes(K, (x, y, o = 0) => [u + s * (.062 + o * .003), D + x, y], 1.82, z, h); K.box([u, D, 1.425], [.062, 1.82, .006], [.40, .27, .03], 0); K.box([u, D, .92], [.03, 1.8, .07], [.21, .145, .09], 9);
+    K.box([u + f * .075, D, 1.12], [.008, .48, .40], [.12, .12, .12], 0); K.pic([u + f * .088, D, 1.12], [0, e, 0], .465, .3875, 'only', [.95, .95, .95]); for (const o of [-1.6, 1.6]) { K.box([u, D + o, 1.55], [.06, .06, .05], [.03, .03, .03], 0); K.box([u, D + o, 1.64], [.05, .05, .045], [5, .25, .12], 1); }
+  },
+  rest(K, u, d, l, x, i = 0) { const ST = [.10, .115, .105], at = (a, b, z) => x ? [u + b, d + a, z] : [u + a, d + b, z]; for (const o of x ? [-1.6, 0, 1.6] : [-l + .06, 0]) { const b = .22 + .10 * Math.sin(i * 5 + o * 3); K.box(at(o, 0, .012), [.13, .13, .012], [.13, .115, .10], 21, 'b'); K.beam(at(o, 0, 0), at(o + .05, b, .24), .03, .045, ST, 21); } K.beam(at(-l * .7, .35, .03), at(l * .1, .62, .035), .085, .02, [.23, .155, .09], 9); K.beam(at(l * .25, -.28, .03), at(l * .75, .1, .03), .05, .018, [.27, .18, .11], 9); },
+  draw(vp, eye, mode) {
+    if (!this.ch.length || mode === 2 || Tube.far(eye, mode ? 40 : 160)) return; const R = mode ? 75 : [170, 240, 320][game.q]; let on = 0;
+    for (const c of this.ch) { if (Math.hypot(c.x - eye[0], c.z - eye[2]) > R) continue; if (!on) { Mat.begin(vp, eye, mode); on = 1; } const h = track.at(track.near(c.x, c.z, Tube.z.m).s).h; U.v2('uHd', Math.sin(h), Math.cos(h)); gl.bindVertexArray(c.m.vao); let a = -1, n = 0; const go = (s, k) => { if (a + n === s) { n += k; return; } if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); a = s; n = k; }; for (const p of c.P) if (p.q.up) go(...p.a); for (const p of c.P) if (!p.q.up) go(...p.b); if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); }
+  },
+  touch(c, L, a) { // does any part of a standing panel lie inside this car?
+    const C = Math.cos(a), S = Math.sin(a), e = Math.min(.5, Math.abs(c.u) / 60 + .05); for (const q of L) { if (!q.fc || !q.up || Math.abs(q.d - c.d) > 4.6 || Math.abs(q.s - c.s) > 5) continue; for (let j = -1; j <= 1.01; j += .5) { const x = q.k === 'stop', s = q.s - c.s + (x ? 0 : j * q.r), d = q.d - c.d + (x ? j * q.r : 0), f = s * C + d * S, l = d * C - s * S; if (Math.abs(l) < 1.0 && Math.abs(f) < 2.2 + e) { this.hit(q, c, a, f, l); break; } } }
+  },
+  hit(q, c, a, f, l) {
+    q.up = 0; q.t = 0; const s = Math.sin(c.h), k = Math.cos(c.h), x = q.k === 'stop', v = Math.hypot(c.u, c.v), vs = c.u * s + c.v * k, vz = c.u * k - c.v * s, first = !(c.fk > game.t), R = () => Math.random() - .5, W = [c.x + s * f + k * l, c.z + k * f - s * l];
+    if (first) { c.fk = game.t + .3; const w = x ? .88 : .955; if (!c.van) { c.u *= w; c.v *= x ? .9 : .86; if (c.w) for (let i = 0; i < 4; i++) c.w[i] *= w; if (v > 5) { const m = Math.hypot(f, l) || 1; c.dm.hp = Math.max(Math.min(.175, c.dm.hp), c.dm.hp - (x ? .022 : .011) * Math.min(1, v / 25) * (game.set.dmgm ? 1 : 0)); c.dm.queue.push({ x: W[0], z: W[1], nx: -(s * f + k * l) / m, nz: -(k * f - s * l) / m, v: x ? 2.6 : 2.0 }); } if (c.vp !== undefined) c.vp -= x ? .12 : .05; } }
+    if (c === player) { if (first) { game.shake = Math.max(game.shake, x ? .5 : .32); Sound.thud(x ? 5.5 : 4); if (Sound.crack) Sound.crack(); Barrier.rumble(x ? .8 : .55, 170); } if (!(this.hm > game.t) && (x || q.d * Math.sign(q.d) > c.d * Math.sign(q.d))) { this.hm = game.t + 5; hint('Through the fence! Trains run here', 2); } }
+    const n = Math.hypot(c.x - player.x, c.z - player.z) < 140 ? 1 : 0, fly = (m, N, y, p) => { for (let i = 0; i < N * n; i++) { const t = R() * 2 * q.r * .9, h = Math.sin(q.h), j = Math.cos(q.h), o = .35 + Math.random() * .55; Smash.bits.push({ m, p: [q.x + (x ? j : h) * t, y + R() * .15, q.z + (x ? -h : j) * t], v: [vs * o + R() * p, 1.2 + Math.random() * (1.6 + v * .08), vz * o + R() * p], a: [q.h + (x ? 1.57 : 0) + R() * .5, R() * .6, R() * .6], w: [R() * 10, R() * 13, R() * 13], y: .05, t: 0 }); } };
+    const B = this.bit; fly(B[0], x ? 5 : 3, .93, 4); fly(B[1], 2, .5, 3.5); fly(B[2], 3, .5, 5); if (Math.random() < .5) fly(B[3], 1, .6, 2); if (x) fly(B[4], 1, 1.1, 2);
+    if (n) { for (let i = 0; i < 3; i++) if (game.puffs.length < 180) game.puffs.push({ p: [W[0] + R(), .3 + Math.random() * .6, W[1] + R()], v: [vs * .3 + R() * 3, .8, vz * .3 + R() * 3], r: .18, g: 1.3, c: [.12, .10, .08], a: .22, l: 1 }); for (let i = 0; i < (v > 6 ? 5 : 0); i++) game.sparks.push({ p: [W[0], .5 + Math.random() * .5, W[1]], v: [vs * .5 + R() * 5, 1 + Math.random() * 3, vz * .5 + R() * 5], a: .35 + Math.random() * .3 }); }
+  }
+};
