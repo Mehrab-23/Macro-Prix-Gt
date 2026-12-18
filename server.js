@@ -1,16 +1,16 @@
-// Night Monsoon: one small program that hands out the game and connects friends who are in the same room.
+// Macro Prix GT: one small program that hands out the game and connects friends who are in the same room.
 // It needs nothing but Node 18 or newer. Start it with: node server.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const PORT = process.env.PORT || 8080, ROOT = path.join(__dirname, 'public'), MAX = 8;
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.css': 'text/css', '.txt': 'text/plain' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.css': 'text/css', '.txt': 'text/plain' };
 
 // ---- the game's files, squeezed once and kept in memory ----
 const files = new Map();
 for (const f of fs.readdirSync(ROOT, { recursive: true })) {
   const full = path.join(ROOT, f); if (!fs.statSync(full).isFile()) continue;
   const raw = fs.readFileSync(full), ext = path.extname(f);
-  files.set('/' + String(f).split(path.sep).join('/'), { raw, gz: ext === '.png' ? null : zlib.gzipSync(raw, { level: 9 }), type: TYPE[ext] || 'application/octet-stream', tag: '"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"' });
+  files.set('/' + String(f).split(path.sep).join('/'), { raw, gz: ['.png', '.jpg', '.woff2'].includes(ext) ? null : zlib.gzipSync(raw, { level: 9 }), type: TYPE[ext] || 'application/octet-stream', tag: '"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"' });
 }
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400).end(); return; }
@@ -57,4 +57,4 @@ server.on('upgrade', (req, sock) => {
   sock.on('close', bye); sock.on('error', bye);
 });
 setInterval(() => { for (const r of rooms.values()) for (const c of r.values()) { if (Date.now() - c.seen > 60000) c.sock.destroy(); else if (c.sock.writable) c.sock.write(Buffer.from([0x89, 0])); } }, 20000).unref();
-server.listen(PORT, () => console.log('Night Monsoon is running on http://localhost:' + PORT));
+server.listen(PORT, () => console.log('Macro Prix GT is running on http://localhost:' + PORT));
