@@ -28,13 +28,17 @@ const Contact = {
     if (!c.wild_) { const d = track.wrap(c.h - (c.th ?? c.h)), u = c.u, l = (c.lv || 0) + (c.push || 0); c.u = u * Math.cos(d) + l * Math.sin(d); c.v = l * Math.cos(d) - u * Math.sin(d); c.wild_ = 1; c.wt = 0; c.loose = 0; c.hOff = c.push = 0; c.gear = Math.max(1, c.gear); c.lift_ = 0; }
     c.loose = Math.max(c.loose, .35 + hard * .9); c.lift_ = Math.max(c.lift_ || 0, hard * .7); if (side) c.away = clamp(c.d + side * 1.3, -LAT + .45, LAT - .45);
   },
+  rad(c) { if (!c.hull) this.outline(c); if (c.radH !== c.hull) { c.radH = c.hull; c.rad_ = Math.max(...c.hull.map(p => Math.hypot(p[0], p[1]))); } return c.rad_; },
+  pre(list) { // when a car turns ghost, remember the cars it is tangled with now: it may pass through those alone
+    for (const c of list) { const on = c.ghost > game.t; if (on && !c.gOn) c.gpal = new Set(list.filter(o => o !== c && !o.gone && Math.hypot(o.x - c.x, o.z - c.z) < 6.5)); if (!on) c.gpal = null; c.gOn = on; }
+  },
   pair(a, b, dt) { // a lorry does not give way
     if (a.rig || b.rig || a.leap && a !== player || b.leap && b !== player || a.gone || b.gone || a.van && b.van || Math.abs((a.y || 0) - (b.y || 0)) > 1.25) return 0; const K = [a, b].filter(c => c.van || c.shop && Math.abs(c.d) > 9.6 || c.out && c !== player).map(c => [c, c.x, c.z, c.h, c.u]), v = this.pair_(a, b, dt); for (const [c, x, z, h, u] of K) { if (c.van) { c.x = x; c.z = z; c.h = h; c.u = u; c.v = c.r = 0; c.dm.queue.length = 0; } c.wild_ = 0; } return v;
   },
   pair_(a, b, dt) {
-    const dx = a.x - b.x, dz = a.z - b.z, M = a.touch || (a.touch = new Map()); let S = M.get(b); if (dx * dx + dz * dz > (a.tube || b.tube ? 112 : a.van || b.van ? 95 : 25)) { if (S) M.delete(b); return 0; }
+    const dx = a.x - b.x, dz = a.z - b.z, M = a.touch || (a.touch = new Map()), rr = this.rad(a) + this.rad(b) + .3; let S = M.get(b); if (dx * dx + dz * dz > Math.max(a.tube || b.tube ? 112 : a.van || b.van ? 95 : 25, rr * rr)) { if (S) M.delete(b); return 0; } // long cars can touch corner to corner from further apart
     const La = this.outline(a), Lb = this.outline(b); let m = this.sat(this.world(a, La), this.world(b, Lb), [a.x, a.z], [b.x, b.z]); if (!m) { if (S && (S.off += dt) > .25) M.delete(b); return 0; }
-    for (const c of [a, b]) if (c.ghost > game.t) { c.ghost = Math.max(c.ghost, game.t + .1); return 0; } // just put back on the road: no contact until clear of the other car
+    for (const [c, o] of [[a, b], [b, a]]) if (c.ghost > game.t && (!c.gpal || c.gpal.has(o))) { c.ghost = Math.max(c.ghost, game.t + .1); return 0; } // just put back on the road: passes only through the cars it was tangled with, everything else it hits
     const ra0 = a instanceof Rival && !a.wild_, rb0 = b instanceof Rival && !b.wild_, sd = q => Math.sign(m.nx * Math.cos(q.th ?? q.h) - m.nz * Math.sin(q.th ?? q.h)); this.free(a, 0, sd(a)); this.free(b, 0, -sd(b));
     if (!S) { S = { v: 0, off: 0, t: 0 }; M.set(b, S); } S.off = 0; S.t += dt;
     // run this frame again in small steps so the crush has a real duration
@@ -51,13 +55,14 @@ const Contact = {
       }
     }
     const put = (c, v, v0) => { const s = Math.sin(c.h), k = Math.cos(c.h), dX = v.x - v0.x, dZ = v.z - v0.z, du = dX * s + dZ * k, dv = dX * k - dZ * s; c.u = v.x * s + v.z * k; c.v = v.x * k - v.z * s; c.r = clamp(v.r, -4.5, 4.5); c.vr = clamp(c.vr - dv * .22, -1.3, 1.3); c.vp = clamp(c.vp - du * .11, -.8, .8); }; put(a, A, A0); put(b, B, B0); // bodies rock on their springs
-    if (!pw) return 0; px /= pw; pz /= pw; const fresh = hit > 1.2 && hit > S.v * .5 + 1.2, v = hit; let out = 0;
+    if (!pw) return 0; px /= pw; pz /= pw; const bots = a !== player && b !== player && !a.van && !b.van && !(a instanceof NetCar) && !(b instanceof NetCar), fresh = hit > (bots ? .9 : 1.2) && hit > S.v * .5 + (bots ? .9 : 1.2), v = hit, vd = bots ? v * 1.45 + .8 : v; let out = 0; // rivals racing each other trade real damage, not just paint
+   
     this.free(a, v, sd(a)); this.free(b, v, -sd(b));
     if (fresh) { Cops.blame(a, b, v, -(A0.x * hx + A0.z * hz), B0.x * hx + B0.z * hz);
       if (v > 1.6) for (const [c, o] of [[a, b], [b, a]]) if (c instanceof Rival && Math.random() < .25 + .75 * (c.aggr ?? .5)) c.grudge = { o, t: 14 }; // remembers who did it
-      out = v; S.v = Math.max(S.v, v); const dm = (c, nx, nz) => { c.dm.queue.push({ x: px, z: pz, nx, nz, v: v * .78, car: 1, pc: (c === a ? b : a).paint, tube: (c === a ? b : a).tube, cop: (c === a ? b : a).cop }); const s = Math.sin(c.h), k = Math.cos(c.h), ox = px - c.x, oz = pz - c.z; Barrier.crush(c, { nx, nz, a: ox * s + oz * k, b: ox * k - oz * s }, v * .7); }; dm(a, hx, hz); dm(b, -hx, -hz);
+      out = v; S.v = Math.max(S.v, v); const dm = (c, nx, nz) => { c.dm.queue.push({ x: px, z: pz, nx, nz, v: vd * .78, car: 1, pc: (c === a ? b : a).paint, tube: (c === a ? b : a).tube, cop: (c === a ? b : a).cop }); const s = Math.sin(c.h), k = Math.cos(c.h), ox = px - c.x, oz = pz - c.z; Barrier.crush(c, { nx, nz, a: ox * s + oz * k, b: ox * k - oz * s }, vd * .7); }; dm(a, hx, hz); dm(b, -hx, -hz);
       if (v > 9) { Roll.maybe(a, hx, hz, v * .85); Roll.maybe(b, -hx, -hz, v * .85); }
-    } else { S.v = Math.max(hit, S.v - dt * 14); if (Math.abs(slide) > 1.5) for (const [c, g] of [[a, 1], [b, -1]]) c.dm.queue.push({ x: px, z: pz, nx: hx * g, nz: hz * g, v: Math.min(Math.abs(slide), 14), scuff: 1, pc: (c === a ? b : a).paint }); }
+    } else { S.v = Math.max(hit, S.v - dt * 14); if (Math.abs(slide) > 1.5) for (const [c, g] of [[a, 1], [b, -1]]) c.dm.queue.push({ x: px, z: pz, nx: hx * g, nz: hz * g, v: Math.min(Math.abs(slide) * (bots ? 1.5 : 1), 18), scuff: 1, pc: (c === a ? b : a).paint }); }
     // grinding: a thin stream of sparks and paint dust only where panels are truly sliding under load
     const load = Fm / dt, sl = Math.abs(slide); if (sl > 2 && load > 1500) { S.g = (S.g || 0) + dt * Math.min(sl, 20) * 1.1; S.k = (S.k || 0) + dt * clamp((sl - 5) * 2.2, 0, 30) * clamp(load / 12000, .1, 1); const tx = hz * Math.sign(slide), tz = -hx * Math.sign(slide), R = () => Math.random() - .5, cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2; while (S.k > 1) { S.k--; game.sparks.push({ p: [px + R() * .3, .45 + R() * .3, pz + R() * .3], v: [cx * .8 + tx * sl * .3 * Math.random() + R() * 1.5, Math.random() * 1.2, cz * .8 + tz * sl * .3 * Math.random() + R() * 1.5], a: .3 + Math.random() * .35 }); } while (S.g > 1) { S.g--; if (game.puffs.length < 170) game.puffs.push({ p: [px, .5, pz], v: [cx * .6 + R(), .4 + Math.random() * .4, cz * .6 + R()], r: .08, g: .7, c: [.05, .05, .052], a: .14, l: .55 }); } }
     for (const c of [a, b]) if (sl > 2 && load > 1500) { c.scrape = Math.max(c.scrape || 0, sl); c.hp = [px, pz]; }

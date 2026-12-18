@@ -13,7 +13,7 @@ const Pods = {
   want(c) { if (c.off || c.out) return c.out ? c.lid : 0; return c.lidM ?? (game.state === 'garage' || !Sky.day || inTun(c.s) ? 1 : 0); },
   tick(c) { if (!c.M.pods) return; const w = this.want(c), t = game.t; if (c.lid === undefined || t < c.lidT) c.lid = game.state === 'garage' ? 0 : w; else { const d = Math.min(t - c.lidT, .1) * 1.6; c.lid += clamp(w - c.lid, -d, d); } c.lidT = t; },
   on(c) { return c.M.pods ? (c.lid > .7 ? 1 : 0) : 1; },
-  draw(c) { const g = this.S[c.M.pods]; if (!g.mesh) this.build(g); const k = c.lid || 0, a = g.A * k * k * (3 - 2 * k), h = [0, g.hy, g.Z0]; U.f('uHeadOn', c.off ? 0 : clamp((k - .55) * 3, 0, 1)); U.m4('uM', M4.mul(c.mx.body, M4.mul(M4.trs(h, 0, -a), M4.trs([0, -h[1], -h[2]], 0)))); U.f('uScale', 1); U.v2('uGZ', 0, 0); draw(g.mesh); U.f('uHeadOn', c.off ? 0 : 1); },
+  draw(c) { const g = this.S[c.M.pods]; if (!g.mesh) this.build(g); const k = c.lid || 0, a = g.A * k * k * (3 - 2 * k), h = [0, g.hy, g.Z0]; U.f('uHeadOn', c.off ? 0 : clamp((k - .55) * 3, 0, 1)); U.m4('uM', M4.mul(c.mx.body, M4.mul(M4.trs(h, 0, -a), M4.trs([0, -h[1], -h[2]], 0)))); U.f('uScale', 1); U.v2('uGZ', 0, 0); draw(g.mesh); U.f('uHeadOn', c.off ? 0 : 1); U.m4('uM', c.mx.body); }, // back to the body: the engine bay and cabin drawn next must not tilt with the lamp lids
   toggle() { const c = player; if (!c || !c.M.pods || c.out) return; c.lidM = this.want(c) ? 0 : 1; if (game.state === 'garage') Shop.redraw(); }
 };
 Pods.init();
