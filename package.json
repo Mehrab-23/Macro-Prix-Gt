@@ -1,0 +1,9 @@
+{
+  "name": "night-monsoon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Night Monsoon: the game and its small server for racing with friends",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18.17" }
+}
