@@ -64,13 +64,13 @@ const Net = {
   init() {
     const D = $('on'); $('onl').onclick = () => { Phone.ask(); this.draw(); D.showModal(); if (!this.r) $('omk').focus(); }; $('ox').onclick = () => D.close(); $('onn').value = store.get('nick', ''); const keep = () => { store.set('nick', $('onn').value.trim().slice(0, 14)); };
     $('onn').onchange = keep; $('omk').onclick = () => { keep(); Phone.ask(); let c = ''; const r = new Uint32Array(5); crypto.getRandomValues(r); for (const v of r) c += 'ABCDEFGHJKMNPQRSTUVWXYZ'[v % 23]; this.enter(c, 1); }; $('ojn').onclick = () => { keep(); Phone.ask(); const c = $('occ').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 5) return this.say('The room code has 5 letters.'); this.enter(c, 0); }; $('occ').onkeydown = e => { if (e.key === 'Enter') $('ojn').click(); e.stopPropagation(); }; $('onn').onkeydown = e => e.stopPropagation();
-    $('olv').onclick = () => { this.leave(); this.draw(); }; $('ogo').onclick = () => this.start(); for (const id of ['oci', 'ola', 'oti', 'owx']) $(id).onchange = () => { if (this.host()) this.set({ cf: this.read() }); }; $('oci').innerHTML = OPEN_CITIES.map(k => `<option value="${k}">${LOCS[k].name}</option>`).join('');
+    $('olv').onclick = () => { this.leave(); this.draw(); }; $('ogo').onclick = () => this.start(); for (const id of ['oci', 'ola', 'oti', 'owx', 'owr']) $(id).onchange = () => { if (this.host()) this.set({ cf: this.read() }); }; $('oci').innerHTML = OPEN_CITIES.map(k => `<option value="${k}">${LOCS[k].name}</option>`).join('');
     $('ocp').onclick = () => { try { navigator.clipboard.writeText(this.code).then(() => { $('ocp').textContent = 'Copied'; setTimeout(() => $('ocp').textContent = 'Copy code', 1400); }).catch(() => {}); } catch (e) {} }; addEventListener('pagehide', () => this.leave());
     setInterval(() => this.tick(), 120);
   },
   say(t) { $('omsg').textContent = t; },
-  read() { return { c: $('oci').value, l: +$('ola').value, d: +$('oti').value, w: +$('owx').value, s: Sky.season }; },
-  conf(c) { return c && OPEN_CITIES.includes(c.c) ? { c: c.c, l: Math.round(num(c.l, 1, 9, 1)), d: Math.round(num(c.d, 0, 2, 1)), w: Math.round(num(c.w, 0, 2, 0)), s: Math.round(num(c.s, 0, 3, 1)) } : null; },
+  read() { return { c: $('oci').value, l: +$('ola').value, d: +$('oti').value, w: +$('owx').value, s: Sky.season, r: +$('owr').value }; },
+  conf(c) { return c && OPEN_CITIES.includes(c.c) ? { c: c.c, l: Math.round(num(c.l, 1, 9, 1)), d: Math.round(num(c.d, 0, 2, 1)), w: Math.round(num(c.w, 0, 2, 0)), s: Math.round(num(c.s, 0, 3, 1)), r: c.r === 0 ? 0 : 1 } : null; }, // r: the host's rule for wrecks, 1 back on the road, 0 out of the race
   me() { return this.r ? this.r.me() : ''; }, mine() { return this.ps.get(this.me()) || {}; }, set(p) { if (this.r) this.r.set(p); },
   // the one who made the room leads it; if they go, the next one does
   lead() { let a = '', b = ''; for (const [k, p] of this.ps) { if (p.h && (!a || k < a)) a = k; if (!b || k < b) b = k; } return a || b; }, host() { return this.r && this.lead() === this.me(); },
@@ -96,7 +96,7 @@ const Net = {
     if (this.live && game.state === 'done') this.board();
   },
   start() { if (!this.host()) return; const L = this.list(), c = this.conf(this.mine().cf); if (!c || L.some(([, p]) => p.ci !== this.key(c))) return; this.set({ go: { k: Date.now() % 1e9, g: L.map(q => q[0]), f: 0 } }); },
-  begin(g, c) {
+  begin(g, c) { this.rule = c.r;
     this.k = g.k; this.live = 1; this.hold = 1; this.t1 = this.now(); this.slot = g.g.indexOf(this.me()); if (this.r) this.set({ s: null, fin: null, rk: this.k }); $('on').close(); $('dh').close(); if ($('cl').open) $('cl').close(); $('laps').value = [...$('laps').options].some(o => +o.value === c.l) ? c.l : 1; this.cars = [];
     g.g.slice(0, 8).forEach((id, i) => { if (id === this.me()) return; const p = this.ps.get(id); if (!p) return; const r = new NetCar(id, p); r.slot = i; r.ty = 0; this.cars.push(r); }); startRace(); game.laps = c.l; hint('Waiting for the others', 60); $('tags').replaceChildren(...this.cars.map(r => { const b = document.createElement('b'); b.textContent = r.name; r.tag = b; b.hidden = true; return b; }));
   },
@@ -118,6 +118,6 @@ const Net = {
   },
   draw() {
     const inn = !!this.r; $('o1').hidden = inn; $('o2').hidden = $('olv').hidden = !inn; if (!inn) return; const H = this.host(), L = this.list(), c = this.conf((this.ps.get(this.lead()) || {}).cf), wait = c ? L.filter(([, p]) => p.ci !== this.key(c)) : L; $('ocode').textContent = this.code; $('opl').replaceChildren(...L.map(([k, p]) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = this.name(p) + (k === this.me() ? ' (you)' : ''); const m = p.car && ORDER.includes(p.car.m) ? MODELS[p.car.m].name : ''; s.textContent = [m, k === this.lead() ? 'Host' : '', c && p.ci !== this.key(c) ? 'Loading' : 'Ready'].filter(Boolean).join(', '); li.append(b, s); return li; }));
-    for (const id of ['oci', 'ola', 'oti', 'owx']) $(id).disabled = !H; if (c && !H) { $('oci').value = c.c; $('ola').value = c.l; $('oti').value = c.d; $('owx').value = c.w; } $('ogo').hidden = !H; $('ogo').disabled = !!wait.length || !c; $('ogo').textContent = L.length > 1 ? 'Start race' : 'Start alone'; $('ost').textContent = wait.length && c ? 'Loading the map…' : H ? (L.length > 1 ? `${L.length} players are ready.` : 'Give the code to your friends. Up to 8 can race.') : 'Waiting for the host to start.';
+    for (const id of ['oci', 'ola', 'oti', 'owx', 'owr']) $(id).disabled = !H; if (c && !H) { $('oci').value = c.c; $('ola').value = c.l; $('oti').value = c.d; $('owx').value = c.w; $('owr').value = c.r; } $('ogo').hidden = !H; $('ogo').disabled = !!wait.length || !c; $('ogo').textContent = L.length > 1 ? 'Start race' : 'Start alone'; $('ost').textContent = wait.length && c ? 'Loading the map…' : H ? (L.length > 1 ? `${L.length} players are ready.` : 'Give the code to your friends. Up to 8 can race.') : 'Waiting for the host to start.';
   }
 };
