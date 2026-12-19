@@ -68,8 +68,14 @@ const G = {
   d: { ys: 1000, own: [0, 1, 2, 3], up: {}, look: {}, t: 0 }, had: 0, db: null, path: '', q: {},
   up(mi) { return this.d.up[mi] || (this.d.up[mi] = {}); }, look(mi) { const D = DEF(), l = this.d.look[mi] || {}; return this.d.look[mi] = { ...D, ...l, int: { ...D.int, ...(l.int || {}) }, aero: { ...(l.aero || {}) } }; }, owns(mi) { return this.d.own.includes(mi); },
   retired() { const u = this.d.up[3] || {}; let n = 0; for (const k in u) for (let i = 0; i < (u[k] || 0); i++) n += upCost(3, i); if (n) { this.d.ys += n; delete this.d.up[3]; this.save(); } }, // upgrades on the car that was taken out are paid back
-  load() { const s = store.get('garage', null); if (s && typeof s.ys === 'number') { this.d = { ...this.d, ...s }; this.had = 1; } this.start = this.d.ys; this.retired(); this.start = this.d.ys; this.cloud(); },
-  save() { this.d.t = Date.now(); store.set('garage', this.d); this.push('garage', { json: JSON.stringify(this.d), t: this.d.t }); },
+  seal(j) { let a = 0x811c9dc5 ^ j.length, b = 0x9747b28c; const s = 'mpg|' + j + '|gt'; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822507) ^ (b >>> 13); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); },
+  sealed() { // the save carries a seal: Ys or cars edited outside the game break it, and the last good save comes back
+    let raw = null; try { raw = localStorage.getItem('nm-garage'); } catch (e) {} if (!raw) return null; const k = store.get('garage-k', null); let s; try { s = JSON.parse(raw); } catch (e) { s = null; }
+    if (!k) { this.reseal = 1; return s; } if (this.seal(raw) === k) return s;
+    const b = store.get('garage-b', null); if (b && typeof b.j === 'string' && this.seal(b.j) === b.k) { this.reseal = 1; this.warn = 'Your save was changed outside the game, so the last good save is back'; try { return JSON.parse(b.j); } catch (e) {} }
+    this.reseal = 1; this.warn = 'Your save was changed outside the game, so it was reset'; return { ys: 1000, own: [0, 1, 2, 3], up: {}, look: {}, t: 0 }; },
+  load() { const s = this.sealed(); if (s && typeof s.ys === 'number') { this.d = { ...this.d, ...s }; this.had = 1; } if (this.reseal) { this.reseal = 0; this.save(); } if (this.warn) { const w = this.warn; this.warn = ''; setTimeout(() => hint(w, 5), 1500); } this.start = this.d.ys; this.retired(); this.start = this.d.ys; this.cloud(); },
+  save() { this.d.t = Date.now(); const j = JSON.stringify(this.d), k = this.seal(j); store.set('garage', this.d); store.set('garage-k', k); store.set('garage-b', { j, k }); this.push('garage', { json: JSON.stringify(this.d), t: this.d.t }); },
   push(id, doc) { if (!this.ready) return; clearTimeout(this.q[id]); this.q[id] = setTimeout(() => { this.db.doc(this.path + id).set(doc).catch(() => {}); }, 900); },
   async cloud() {
     try { if (!window.claude || !claude.use) return; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; this.db = db; this.path = 'data/users/' + id + '/'; const s = await db.doc(this.path + 'garage').get(); if (s.metadata && s.metadata.fromCache && !s.exists) return; this.ready = 1;
